@@ -1,0 +1,21 @@
+# Credentials and runtime data
+.env
+*.env
+config.json
+settings.json
+*.log
+빌드진단로그.txt
+
+# Customer/order information
+주문*.xlsx
+송장*.xlsx
+건온연B2B_대량주문_업로드용*.xlsx
+
+# Build outputs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.spec
