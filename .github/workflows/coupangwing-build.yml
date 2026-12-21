@@ -9,17 +9,23 @@ permissions:
   contents: read
 jobs:
   build:
-    if: ${{ hashFiles('CoupangWing/건기식_쿠팡윙_v0.6.3_소스코드.zip') != '' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify source archive
+      - name: Check source archive
+        id: source_check
         shell: pwsh
         run: |
           $archive = 'CoupangWing/건기식_쿠팡윙_v0.6.3_소스코드.zip'
-          if (!(Test-Path $archive)) { throw "소스 ZIP이 없습니다: $archive" }
+          if (!(Test-Path $archive)) {
+            Write-Host '소스 ZIP이 아직 추가되지 않았습니다. 빌드 단계를 건너뜁니다.'
+            "has_source=false" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
           Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP\CoupangWing" -Force
+          "has_source=true" >> $env:GITHUB_OUTPUT
       - name: Locate source
+        if: steps.source_check.outputs.has_source == 'true'
         id: source
         shell: pwsh
         run: |
@@ -27,20 +33,24 @@ jobs:
           if (!(Test-Path (Join-Path $src 'main.py'))) { throw 'main.py를 찾을 수 없습니다.' }
           "path=$src" >> $env:GITHUB_OUTPUT
       - name: Set up Python
+        if: steps.source_check.outputs.has_source == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Install dependencies
+        if: steps.source_check.outputs.has_source == 'true'
         shell: pwsh
         run: |
           Set-Location '${{ steps.source.outputs.path }}'
           python -m pip install --upgrade pip pyinstaller -r requirements.txt
       - name: Run tests
+        if: steps.source_check.outputs.has_source == 'true'
         shell: pwsh
         run: |
           Set-Location '${{ steps.source.outputs.path }}'
           python -m unittest discover -v
       - name: Build EXE and package
+        if: steps.source_check.outputs.has_source == 'true'
         shell: pwsh
         run: |
           Set-Location '${{ steps.source.outputs.path }}'
@@ -52,7 +62,9 @@ jobs:
           Copy-Item $exe package/
           Copy-Item README.txt package/사용안내.txt
           Compress-Archive -Path package/* -DestinationPath '건기식_쿠팡윙_Windows.zip' -Force
-      - uses: actions/upload-artifact@v4
+      - name: Upload Windows build
+        if: steps.source_check.outputs.has_source == 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: 건기식-쿠팡윙-Windows
           path: |
