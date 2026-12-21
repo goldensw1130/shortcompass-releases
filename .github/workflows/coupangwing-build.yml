@@ -1,0 +1,61 @@
+name: Build 건기식 쿠팡윙 (Windows)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'CoupangWing/**'
+      - '.github/workflows/coupangwing-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source archive
+        shell: pwsh
+        run: |
+          $archive = 'CoupangWing/건기식_쿠팡윙_v0.6.3_소스코드.zip'
+          if (!(Test-Path $archive)) { throw "소스 ZIP이 없습니다: $archive" }
+          Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP\CoupangWing" -Force
+      - name: Locate source
+        id: source
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:RUNNER_TEMP 'CoupangWing/CoupangWing_Helper'
+          if (!(Test-Path (Join-Path $src 'main.py'))) { throw 'main.py를 찾을 수 없습니다.' }
+          "path=$src" >> $env:GITHUB_OUTPUT
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          Set-Location '${{ steps.source.outputs.path }}'
+          python -m pip install --upgrade pip pyinstaller -r requirements.txt
+      - name: Run tests
+        shell: pwsh
+        run: |
+          Set-Location '${{ steps.source.outputs.path }}'
+          python -m unittest discover -v
+      - name: Build EXE and package
+        shell: pwsh
+        run: |
+          Set-Location '${{ steps.source.outputs.path }}'
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name '건기식 쿠팡윙' --add-data '건온연B2B_원본양식.xlsx;.' --add-data '건온연B2B_상품카탈로그_가져오기양식.csv;.' --collect-all openpyxl --collect-all PIL main.py
+          $exe = Join-Path $PWD 'dist/건기식 쿠팡윙.exe'
+          if (!(Test-Path $exe)) { throw 'EXE 파일이 생성되지 않았습니다.' }
+          if ((Get-Item $exe).Length -lt 1000000) { throw 'EXE 파일 크기가 비정상적으로 작습니다.' }
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item $exe package/
+          Copy-Item README.txt package/사용안내.txt
+          Compress-Archive -Path package/* -DestinationPath '건기식_쿠팡윙_Windows.zip' -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 건기식-쿠팡윙-Windows
+          path: |
+            ${{ runner.temp }}/CoupangWing/CoupangWing_Helper/dist/건기식 쿠팡윙.exe
+            ${{ runner.temp }}/CoupangWing/CoupangWing_Helper/건기식_쿠팡윙_Windows.zip
+          if-no-files-found: error
+          retention-days: 30
