@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   build:
+    if: ${{ hashFiles('CoupangWing/건기식_쿠팡윙_v0.6.3_소스코드.zip') != '' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
